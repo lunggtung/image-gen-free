@@ -177,6 +177,7 @@ image-gen-free techniques
 | `FLOW_PROJECT_URL` | *(per profile)* | Fallback Google Flow Project URL if none is saved on the profile |
 | `IMAGE_GEN_FREE_LOW_RAM` | `0` | Set to `1` on small-RAM VPS (`1–2 GiB`) to enable low-memory Chrome flags (`--disable-gpu`, `--disable-extensions`, `--renderer-process-limit=2`, etc.) |
 | `IMAGE_GEN_FREE_AUTO_CLOSE` | `0` | Set to `1` to gracefully close Chrome (`Browser.close`) right after each generation completes, freeing ~500 MB RAM on a VPS |
+| `IMAGE_GEN_FREE_HIDE_WINDOW` | `0` | Set to `1` (or toggle **Ẩn Chrome** in the Panel) to launch Chrome off-screen without stealing focus during generation; automatically restores visibility on `login` |
 | `IMAGE_GEN_FREE_NO_SANDBOX` | *(auto if root)* | Set to `1` to append `--no-sandbox` inside Linux containers/Docker |
 
 ---

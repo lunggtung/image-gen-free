@@ -177,6 +177,7 @@ image-gen-free techniques
 | `FLOW_PROJECT_URL` | *(theo profile)* | URL Project Google Flow mặc định nếu profile chưa lưu riêng |
 | `IMAGE_GEN_FREE_LOW_RAM` | `0` | Đặt `1` trên VPS RAM nhỏ (`1–2 GiB`) để bật bộ cờ tiết kiệm RAM cho Chrome (`--disable-gpu`, `--disable-extensions`, `--renderer-process-limit=2`...) |
 | `IMAGE_GEN_FREE_AUTO_CLOSE` | `0` | Đặt `1` để tự động đóng sạch Chrome (`Browser.close`) ngay sau khi tạo ảnh/video xong, trả lại ~500 MB RAM cho VPS |
+| `IMAGE_GEN_FREE_HIDE_WINDOW` | `0` | Đặt `1` (hoặc bấm nút **Ẩn Chrome** trên Panel) để mở Chrome chạy ngầm ngoài màn hình không cướp focus khi tạo ảnh/video; vẫn tự hiện cửa sổ khi gọi `login` |
 | `IMAGE_GEN_FREE_NO_SANDBOX` | *(tự bật nếu root)* | Đặt `1` để thêm `--no-sandbox` khi chạy trong Docker/container Linux |
 
 ---

@@ -278,17 +278,33 @@ def _sanitize_profile_name(name: str) -> str:
 
 def _load_plugin_config() -> dict[str, Any]:
     if not DEFAULT_CONFIG_FILE.is_file():
-        return {"activeProfile": "default", "profilePorts": {}, "profileProjects": {}}
+        return {"activeProfile": "default", "profilePorts": {}, "profileProjects": {}, "hideChrome": False}
     try:
         raw = json.loads(DEFAULT_CONFIG_FILE.read_text(encoding="utf-8"))
         if isinstance(raw, dict):
             raw.setdefault("activeProfile", "default")
             raw.setdefault("profilePorts", {})
             raw.setdefault("profileProjects", {})
+            raw.setdefault("hideChrome", False)
             return raw
     except (json.JSONDecodeError, OSError):
         pass
-    return {"activeProfile": "default", "profilePorts": {}, "profileProjects": {}}
+    return {"activeProfile": "default", "profilePorts": {}, "profileProjects": {}, "hideChrome": False}
+
+
+def get_hide_chrome() -> bool:
+    """Kiểm tra chế độ ẩn cửa sổ Chrome (ưu tiên biến môi trường IMAGE_GEN_FREE_HIDE_WINDOW)."""
+    if os.environ.get("IMAGE_GEN_FREE_HIDE_WINDOW", "").strip() != "":
+        return _env_truthy("IMAGE_GEN_FREE_HIDE_WINDOW")
+    return bool(_load_plugin_config().get("hideChrome", False))
+
+
+def set_hide_chrome(hidden: bool) -> bool:
+    """Bật hoặc tắt chế độ ẩn cửa sổ Chrome khi tạo ảnh/video."""
+    cfg = _load_plugin_config()
+    cfg["hideChrome"] = bool(hidden)
+    _save_plugin_config(cfg)
+    return bool(hidden)
 
 
 def _save_plugin_config(cfg: dict[str, Any]) -> None:
@@ -507,13 +523,16 @@ def _build_chrome_launch_args(
     profile_dir: Path,
     target_port: int,
     target_url: str,
+    *,
+    hidden: bool = False,
 ) -> list[str]:
-    """Tạo danh sách cờ khởi chạy Google Chrome (tự tối ưu cho Linux/VPS/Docker và chế độ Low-RAM)."""
+    """Tạo danh sách cờ khởi chạy Google Chrome (hỗ trợ ẩn cửa sổ không cướp focus và tối ưu VPS)."""
     args = [
         chrome,
         f"--user-data-dir={profile_dir}",
         f"--remote-debugging-port={target_port}",
         "--window-size=1280,800",
+        "--window-position=-2400,-2400" if hidden else "--window-position=100,80",
         "--no-first-run",
         "--no-default-browser-check",
     ]
@@ -546,12 +565,50 @@ def _build_chrome_launch_args(
     return args
 
 
-def launch_flow_chrome(cdp_port: int = 0, profile: str = "") -> dict[str, Any]:
-    """Khởi chạy Chrome cho đúng profile đã chọn (tạo mới thư mục nếu là profile mới) bật cổng CDP."""
+def _set_chrome_window_visibility(cdp_port: int, *, hidden: bool) -> None:
+    """Di chuyển cửa sổ Chrome đang chạy ra ngoài màn hình (ẩn) hoặc kéo về giữa màn hình (hiện)."""
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{cdp_port}")
+            context = browser.contexts[0]
+            page = next((p for p in context.pages if "flow.google.com" in p.url), None) or (
+                context.pages[0] if context.pages else None
+            )
+            if page is None:
+                return
+            cdp = context.new_cdp_session(page)
+            win = cdp.send("Browser.getWindowForTarget")
+            win_id = win.get("windowId")
+            if win_id is not None:
+                bounds = (
+                    {"left": -2400, "top": -2400, "width": 1280, "height": 800, "windowState": "normal"}
+                    if hidden
+                    else {"left": 100, "top": 80, "width": 1280, "height": 800, "windowState": "normal"}
+                )
+                cdp.send("Browser.setWindowBounds", {"windowId": win_id, "bounds": bounds})
+            if not hidden:
+                page.bring_to_front()
+    except Exception:
+        pass
+
+
+def launch_flow_chrome(
+    cdp_port: int = 0,
+    profile: str = "",
+    *,
+    force_visible: bool = False,
+) -> dict[str, Any]:
+    """Khởi chạy Chrome cho đúng profile đã chọn (hỗ trợ chế độ ẩn cửa sổ không cướp focus)."""
     pname, profile_dir, default_port = resolve_profile(profile, activate=bool(profile.strip()))
     target_port = int(cdp_port) if cdp_port else default_port
+    hidden = False if force_visible else get_hide_chrome()
+
     current = check_cdp_status(cdp_port=target_port, profile=pname)
     if current["cdpUp"]:
+        if force_visible:
+            _set_chrome_window_visibility(target_port, hidden=False)
         return current
     chrome = find_chrome_executable()
     if not chrome:
@@ -568,17 +625,24 @@ def launch_flow_chrome(cdp_port: int = 0, profile: str = "") -> dict[str, Any]:
             getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             | getattr(subprocess, "DETACHED_PROCESS", 0)
         )
+        if hidden:
+            si = subprocess.STARTUPINFO()
+            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            si.wShowWindow = 4  # SW_SHOWNOACTIVATE: mở ngoài màn hình mà không cướp focus
+            popen_kwargs["startupinfo"] = si
     else:
         popen_kwargs["start_new_session"] = True
-    chrome_args = _build_chrome_launch_args(chrome, profile_dir, target_port, _target_flow_url(pname))
+    chrome_args = _build_chrome_launch_args(
+        chrome, profile_dir, target_port, _target_flow_url(pname), hidden=hidden
+    )
     subprocess.Popen(chrome_args, **popen_kwargs)
     for _ in range(30):
         time.sleep(0.5)
         status = check_cdp_status(cdp_port=target_port, profile=pname)
         if status["cdpUp"]:
-            # Chờ thêm ngắn để Google kịp chuyển hướng (ví dụ sang accounts.google.com) nếu phiên chưa đăng nhập.
             time.sleep(2.5)
             status["justLaunched"] = True
+            status["hidden"] = hidden
             return status
     raise RuntimeError(f"Đã mở Chrome (profile '{pname}') nhưng cổng CDP {target_port} không phản hồi.")
 
@@ -705,8 +769,8 @@ def login_flow(
     wait_for_login: bool = False,
     timeout_seconds: int = 180,
 ) -> dict[str, Any]:
-    """Mở Chrome Google Flow cho đúng profile (hoặc tạo profile mới nếu chưa có) để đăng nhập 1 lần."""
-    launch_info = launch_flow_chrome(cdp_port=cdp_port, profile=profile)
+    """Mở Chrome Google Flow cho đúng profile (luôn hiện cửa sổ rõ để người dùng đăng nhập)."""
+    launch_info = launch_flow_chrome(cdp_port=cdp_port, profile=profile, force_visible=True)
     active_port = int(launch_info.get("cdpPort") or CDP_PORT)
     pname = str(launch_info.get("profile") or "default")
     status = inspect_flow_auth_status(cdp_port=active_port, profile=pname)

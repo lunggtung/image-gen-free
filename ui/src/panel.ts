@@ -31,6 +31,7 @@ interface SessionStatus {
 
 interface PanelState {
   activeProfile: string;
+  hideChrome?: boolean;
   profiles: ProfileRecord[];
   session: SessionStatus;
 }
@@ -86,6 +87,7 @@ function applyPanelPayload(payload: Record<string, unknown> | null): void {
   if (Array.isArray(payload.profiles) && payload.session && typeof payload.session === "object") {
     state = {
       activeProfile: String(payload.activeProfile || "default"),
+      hideChrome: Boolean(payload.hideChrome),
       profiles: payload.profiles as ProfileRecord[],
       session: payload.session as SessionStatus,
     };
@@ -191,6 +193,30 @@ async function runQuickGenerate(prompt: string, aspectRatio: string, bgMode: str
     }
   } catch (err) {
     setNotice(`Lỗi khi tạo ảnh: ${String(err)}`, "err");
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+async function toggleHideChrome(): Promise<void> {
+  const nextVal = !Boolean(state?.hideChrome);
+  busy = true;
+  setNotice(nextVal ? "Đang bật chế độ ẩn cửa sổ Chrome..." : "Đang tắt chế độ ẩn cửa sổ Chrome...", "info");
+  try {
+    const res = await app.callServerTool({
+      name: "app_set_hide_chrome",
+      arguments: { hidden: nextVal },
+    });
+    applyPanelPayload(extractStructured(res));
+    setNotice(
+      nextVal
+        ? "Đã bật chế độ ẩn cửa sổ Chrome (chạy ngầm ngoài màn hình, không cướp focus)."
+        : "Đã tắt chế độ ẩn cửa sổ Chrome (hiện bình thường khi chạy).",
+      "ok"
+    );
+  } catch (err) {
+    setNotice(`Lỗi đổi chế độ ẩn Chrome: ${String(err)}`, "err");
   } finally {
     busy = false;
     render();
@@ -347,6 +373,9 @@ function render(): void {
       <div class="row">
         ${creditsText ? `<span class="badge info">${escapeHtml(creditsText)}</span>` : ""}
         ${statusBadgeHtml(state.session)}
+        <button id="btn-hide-chrome" class="${state.hideChrome ? "primary" : ""}" ${busy ? "disabled" : ""}>
+          ${state.hideChrome ? "Đang ẩn Chrome" : "Ẩn Chrome"}
+        </button>
         <button id="btn-credits" ${busy ? "disabled" : ""}>Xem Credits</button>
         <button id="btn-refresh" ${busy ? "disabled" : ""}>Làm mới</button>
       </div>
@@ -442,6 +471,7 @@ function render(): void {
   `;
 
   root.querySelector("#btn-refresh")?.addEventListener("click", () => void refreshState());
+  root.querySelector("#btn-hide-chrome")?.addEventListener("click", () => void toggleHideChrome());
   root.querySelector("#btn-credits")?.addEventListener("click", () => void checkCredits());
   root.querySelector("#tab-image")?.addEventListener("click", () => { genTab = "image"; render(); });
   root.querySelector("#tab-video")?.addEventListener("click", () => { genTab = "video"; render(); });

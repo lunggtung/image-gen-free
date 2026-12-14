@@ -11,8 +11,11 @@ from mcp.server.fastmcp import FastMCP
 
 from .flow_bridge import (
     DEFAULT_JOB_MANAGER,
+    _set_chrome_window_visibility,
+    check_cdp_status,
     download_project_asset,
     get_cooldown_status,
+    get_hide_chrome,
     inspect_flow_auth_status,
     launch_flow_chrome,
     list_characters,
@@ -23,6 +26,7 @@ from .flow_bridge import (
     read_account_credits,
     resolve_profile,
     set_active_profile,
+    set_hide_chrome,
     set_profile_project_url,
     upsert_character,
 )
@@ -51,6 +55,7 @@ def _build_panel_state() -> dict[str, Any]:
     return {
         "ok": True,
         "activeProfile": active_name,
+        "hideChrome": get_hide_chrome(),
         "profiles": list_profiles(),
         "session": session,
     }
@@ -119,6 +124,16 @@ def app_select_profile(profile: str) -> dict[str, Any]:
 def app_save_profile_project_url(profile: str, project_url: str = "") -> dict[str, Any]:
     """Lưu hoặc xóa Google Flow Project URL gắn riêng cho từng profile từ giao diện MCP App."""
     set_profile_project_url(profile, project_url)
+    return _build_panel_state()
+
+
+@mcp.tool(meta=APP_ONLY_META)
+def app_set_hide_chrome(hidden: bool) -> dict[str, Any]:
+    """Bật/tắt chế độ ẩn cửa sổ Chrome khi tạo ảnh/video; tự di chuyển luôn cửa sổ đang chạy nếu có."""
+    set_hide_chrome(hidden)
+    active_name, _, port = resolve_profile()
+    if check_cdp_status(cdp_port=port, profile=active_name).get("cdpUp"):
+        _set_chrome_window_visibility(port, hidden=hidden)
     return _build_panel_state()
 
 
