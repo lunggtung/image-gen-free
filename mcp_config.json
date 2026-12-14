@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "image-gen-free": {
+      "command": "python",
+      "args": [
+        "-B",
+        "-m",
+        "image_gen_free.mcp_server"
+      ],
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONPATH": "${PLUGIN_ROOT}/src"
+      }
+    }
+  }
+}

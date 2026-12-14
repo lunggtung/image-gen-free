@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="14" y1="14" x2="114" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="80" y1="26" x2="104" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Nền vuông bo góc với ~10% lề trống theo chuẩn plugin Antigravity -->
+  <rect x="12" y="12" width="104" height="104" rx="24" fill="url(#bg)"/>
+  <rect x="13" y="13" width="102" height="102" rx="23" stroke="#7DD3FC" stroke-opacity="0.45" stroke-width="2"/>
+
+  <!-- Khung ảnh tối giản -->
+  <rect x="28" y="38" width="60" height="54" rx="10" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="4.5"/>
+
+  <!-- Núi & mặt trời bên trong khung ảnh -->
+  <circle cx="44" cy="54" r="5.5" fill="#FEF08A"/>
+  <path d="M32 84L49 65L61 77L71 67L84 84H32Z" fill="#FFFFFF" fill-opacity="0.92"/>
+
+  <!-- Tia sáng 4 cánh biểu trưng cho tạo ảnh AI Flow -->
+  <path d="M92 24L95.5 34.5L106 38L95.5 41.5L92 52L88.5 41.5L78 38L88.5 34.5L92 24Z" fill="url(#spark)"/>
+</svg>
