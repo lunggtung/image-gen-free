@@ -175,6 +175,52 @@ image-gen-free techniques
 | `IMAGE_GEN_FREE_CHROME` | *(auto-detected)* | Custom path to the Google Chrome executable |
 | `IMAGE_GEN_FREE_PROFILE` | *(active)* | Override the active Chrome profile name |
 | `FLOW_PROJECT_URL` | *(per profile)* | Fallback Google Flow Project URL if none is saved on the profile |
+| `IMAGE_GEN_FREE_LOW_RAM` | `0` | Set to `1` on small-RAM VPS (`1–2 GiB`) to enable low-memory Chrome flags (`--disable-gpu`, `--disable-extensions`, `--renderer-process-limit=2`, etc.) |
+| `IMAGE_GEN_FREE_AUTO_CLOSE` | `0` | Set to `1` to gracefully close Chrome (`Browser.close`) right after each generation completes, freeing ~500 MB RAM on a VPS |
+| `IMAGE_GEN_FREE_NO_SANDBOX` | *(auto if root)* | Set to `1` to append `--no-sandbox` inside Linux containers/Docker |
+
+---
+
+## Running on a Small Linux VPS (e.g. AWS `t3.micro` 1 GiB RAM + Hermes Agent / OpenClaw)
+
+Google Flow does not work reliably in pure `--headless` mode (invisible reCAPTCHA and initial Google sign-in), but it runs cleanly on a 1 GiB Ubuntu/Debian VPS using a virtual display (`Xvfb`), swap, and on-demand Low-RAM flags:
+
+```bash
+# 1. Add 4 GB swap (essential on 1 GiB RAM VPS)
+sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+
+# 2. Install Xvfb, x11vnc, and Google Chrome
+sudo apt update && sudo apt install -y xvfb x11vnc wget gnupg python3-pip
+wget -qO- https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
+sudo apt update && sudo apt install -y google-chrome-stable
+pip install git+https://github.com/lunggtung/image-gen-free.git
+
+# 3. Start a lightweight 16-bit virtual display (no window manager needed)
+Xvfb :99 -screen 0 1280x800x16 -ac &
+
+# 4. Sign in once over an SSH tunnel (from your laptop: ssh -L 5900:127.0.0.1:5900 user@<VPS-IP>)
+DISPLAY=:99 IMAGE_GEN_FREE_LOW_RAM=1 image-gen-free login --profile default
+x11vnc -display :99 -localhost -nopw -rfbport 5900 -once
+```
+
+Then configure your VPS agent (Hermes Agent / OpenClaw) MCP entry with on-demand auto-close:
+```json
+{
+  "mcpServers": {
+    "image-gen-free": {
+      "command": "image-gen-free-mcp",
+      "env": {
+        "DISPLAY": ":99",
+        "IMAGE_GEN_FREE_LOW_RAM": "1",
+        "IMAGE_GEN_FREE_AUTO_CLOSE": "1",
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
+```
+You can also close Chrome manually at any time to reclaim RAM: `image-gen-free close`.
 
 ---
 

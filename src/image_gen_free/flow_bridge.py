@@ -8,6 +8,7 @@ import random
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -497,6 +498,54 @@ def _target_flow_url(profile_name: str = "") -> str:
     return in_english_url(FLOW_URL)
 
 
+def _env_truthy(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _build_chrome_launch_args(
+    chrome: str,
+    profile_dir: Path,
+    target_port: int,
+    target_url: str,
+) -> list[str]:
+    """Tạo danh sách cờ khởi chạy Google Chrome (tự tối ưu cho Linux/VPS/Docker và chế độ Low-RAM)."""
+    args = [
+        chrome,
+        f"--user-data-dir={profile_dir}",
+        f"--remote-debugging-port={target_port}",
+        "--window-size=1280,800",
+        "--no-first-run",
+        "--no-default-browser-check",
+    ]
+    is_linux = sys.platform.startswith("linux")
+    if is_linux:
+        args.append("--disable-dev-shm-usage")
+        is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+        if is_root or _env_truthy("IMAGE_GEN_FREE_NO_SANDBOX"):
+            args.append("--no-sandbox")
+    elif _env_truthy("IMAGE_GEN_FREE_NO_SANDBOX"):
+        args.append("--no-sandbox")
+
+    if _env_truthy("IMAGE_GEN_FREE_LOW_RAM"):
+        args.extend(
+            [
+                "--disable-gpu",
+                "--disable-software-rasterizer",
+                "--disable-extensions",
+                "--disable-background-networking",
+                "--disable-sync",
+                "--disable-default-apps",
+                "--metrics-recording-only",
+                "--no-pings",
+                "--mute-audio",
+                "--renderer-process-limit=2",
+            ]
+        )
+
+    args.append(target_url)
+    return args
+
+
 def launch_flow_chrome(cdp_port: int = 0, profile: str = "") -> dict[str, Any]:
     """Khởi chạy Chrome cho đúng profile đã chọn (tạo mới thư mục nếu là profile mới) bật cổng CDP."""
     pname, profile_dir, default_port = resolve_profile(profile, activate=bool(profile.strip()))
@@ -521,17 +570,8 @@ def launch_flow_chrome(cdp_port: int = 0, profile: str = "") -> dict[str, Any]:
         )
     else:
         popen_kwargs["start_new_session"] = True
-    subprocess.Popen(
-        [
-            chrome,
-            f"--user-data-dir={profile_dir}",
-            f"--remote-debugging-port={target_port}",
-            "--no-first-run",
-            "--no-default-browser-check",
-            _target_flow_url(pname),
-        ],
-        **popen_kwargs,
-    )
+    chrome_args = _build_chrome_launch_args(chrome, profile_dir, target_port, _target_flow_url(pname))
+    subprocess.Popen(chrome_args, **popen_kwargs)
     for _ in range(30):
         time.sleep(0.5)
         status = check_cdp_status(cdp_port=target_port, profile=pname)
@@ -541,6 +581,36 @@ def launch_flow_chrome(cdp_port: int = 0, profile: str = "") -> dict[str, Any]:
             status["justLaunched"] = True
             return status
     raise RuntimeError(f"Đã mở Chrome (profile '{pname}') nhưng cổng CDP {target_port} không phản hồi.")
+
+
+def close_flow_chrome(cdp_port: int = 0, profile: str = "") -> dict[str, Any]:
+    """Đóng sạch Chrome CDP qua Browser.close để lưu nguyên cookie và giải phóng RAM trên VPS."""
+    status = check_cdp_status(cdp_port=cdp_port, profile=profile)
+    if not status.get("cdpUp"):
+        return {"ok": True, "closed": False, "message": "Chrome CDP hiện không chạy.", **status}
+
+    active_port = int(status.get("cdpPort") or CDP_PORT)
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{active_port}")
+            cdp = browser.new_browser_cdp_session()
+            cdp.send("Browser.close")
+    except Exception as exc:
+        return {"ok": False, "closed": False, "error": f"Không thể gửi Browser.close tới Chrome: {exc}"}
+
+    for _ in range(20):
+        time.sleep(0.3)
+        if not check_cdp_status(cdp_port=active_port, profile=profile).get("cdpUp"):
+            return {
+                "ok": True,
+                "closed": True,
+                "profile": status.get("profile"),
+                "cdpPort": active_port,
+                "message": "Đã đóng sạch Chrome và giải phóng RAM.",
+            }
+    return {"ok": True, "closed": False, "message": "Đã gửi lệnh đóng Chrome nhưng cổng CDP vẫn đang tắt dần."}
 
 
 def _fetch_cdp_targets(cdp_port: int = CDP_PORT, timeout: float = 1.5) -> list[dict[str, Any]]:
@@ -1504,6 +1574,13 @@ def _run_flow_generation(params: dict[str, Any]) -> list[str]:
                 dest = out_dir / f"{take_stem}{ext}"
                 shutil.move(str(arrived), str(dest))
                 saved_files.append(str(dest))
+
+        if bool(params.get("auto_close")) or _env_truthy("IMAGE_GEN_FREE_AUTO_CLOSE"):
+            try:
+                browser_cdp = browser.new_browser_cdp_session()
+                browser_cdp.send("Browser.close")
+            except Exception:
+                pass
         return saved_files
 
 

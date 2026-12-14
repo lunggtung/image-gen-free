@@ -9,6 +9,7 @@ from typing import Any
 
 from .flow_bridge import (
     DEFAULT_JOB_MANAGER,
+    close_flow_chrome,
     inspect_flow_auth_status,
     list_profiles,
     list_project_assets,
@@ -62,6 +63,9 @@ def main(argv: list[str] | None = None) -> int:
     p_login.add_argument("--profile", default="", help="Tên profile có sẵn hoặc tên mới để tạo.")
     p_login.add_argument("--wait", action="store_true", help="Chờ tới khi đăng nhập và mở Project xong.")
 
+    p_close = sub.add_parser("close", help="Đóng sạch Chrome CDP để lưu cookie và giải phóng RAM (hữu ích trên VPS).")
+    p_close.add_argument("--profile", default="", help="Tên profile muốn đóng Chrome.")
+
     p_gen = sub.add_parser("gen", help="Tạo ảnh miễn phí (0 credits) bằng Google Flow.")
     p_gen.add_argument("prompt", help="Mô tả ảnh cần tạo.")
     p_gen.add_argument("--aspect", default="1:1", help="Tỉ lệ khung hình: 1:1, 16:9, 9:16, 4:3, 3:4.")
@@ -78,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     p_gen.add_argument("--stem", default="", help="Tên gốc của file ảnh đầu ra.")
     p_gen.add_argument("--ref", action="append", default=[], help="Đường dẫn ảnh tham chiếu hoặc asset:<tên>.")
     p_gen.add_argument("--profile", default="", help="Tên profile Chrome muốn dùng.")
+    p_gen.add_argument("--auto-close", action="store_true", help="Tự đóng Chrome sau khi tải xong để giải phóng RAM.")
 
     p_vid = sub.add_parser("video", help="Tạo video Google Flow (CÓ TÍNH CREDITS; hỗ trợ --quote xem giá trước).")
     p_vid.add_argument("prompt", help="Mô tả cảnh video.")
@@ -95,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     p_vid.add_argument("--out", default="", help="Thư mục lưu video đầu ra.")
     p_vid.add_argument("--stem", default="", help="Tên gốc file video.")
     p_vid.add_argument("--profile", default="", help="Tên profile Chrome muốn dùng.")
+    p_vid.add_argument("--auto-close", action="store_true", help="Tự đóng Chrome sau khi tải xong để giải phóng RAM.")
 
     args = parser.parse_args(argv)
 
@@ -122,6 +128,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "login":
         _print_json(login_flow(profile=args.profile, wait_for_login=args.wait))
         return 0
+    if args.command == "close":
+        _print_json(close_flow_chrome(profile=args.profile))
+        return 0
     if args.command == "gen":
         final_prompt = apply_technique_to_prompt(args.prompt, args.technique)
         job = DEFAULT_JOB_MANAGER.submit(
@@ -136,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
                 "file_stem": args.stem,
                 "reference_images": args.ref,
                 "profile": args.profile,
+                "auto_close": args.auto_close,
                 "no_text": True,
             },
             wait=True,
@@ -159,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
             "output_dir": args.out,
             "file_stem": args.stem,
             "profile": args.profile,
+            "auto_close": args.auto_close,
             "no_text": True,
         }
         if args.quote:

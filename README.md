@@ -175,6 +175,52 @@ image-gen-free techniques
 | `IMAGE_GEN_FREE_CHROME` | *(tự dò)* | Đường dẫn tùy chỉnh tới file thực thi Google Chrome |
 | `IMAGE_GEN_FREE_PROFILE` | *(active)* | Ghi đè tên profile mặc định |
 | `FLOW_PROJECT_URL` | *(theo profile)* | URL Project Google Flow mặc định nếu profile chưa lưu riêng |
+| `IMAGE_GEN_FREE_LOW_RAM` | `0` | Đặt `1` trên VPS RAM nhỏ (`1–2 GiB`) để bật bộ cờ tiết kiệm RAM cho Chrome (`--disable-gpu`, `--disable-extensions`, `--renderer-process-limit=2`...) |
+| `IMAGE_GEN_FREE_AUTO_CLOSE` | `0` | Đặt `1` để tự động đóng sạch Chrome (`Browser.close`) ngay sau khi tạo ảnh/video xong, trả lại ~500 MB RAM cho VPS |
+| `IMAGE_GEN_FREE_NO_SANDBOX` | *(tự bật nếu root)* | Đặt `1` để thêm `--no-sandbox` khi chạy trong Docker/container Linux |
+
+---
+
+## Chạy trên VPS Linux RAM nhỏ (AWS `t3.micro` 1 GiB RAM + Hermes Agent / OpenClaw)
+
+Google Flow không chạy ổn định ở chế độ `--headless` thuần (do reCAPTCHA ngầm và bước đăng nhập Google), nhưng bạn vẫn chạy được trên VPS Ubuntu/Debian `1 GiB RAM` bằng màn hình ảo `Xvfb` + Swap + chế độ tiết kiệm RAM:
+
+```bash
+# 1. Tạo Swap 4 GB (bắt buộc với VPS 1 GiB RAM)
+sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+
+# 2. Cài Xvfb, x11vnc và Google Chrome
+sudo apt update && sudo apt install -y xvfb x11vnc wget gnupg python3-pip
+wget -qO- https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
+sudo apt update && sudo apt install -y google-chrome-stable
+pip install git+https://github.com/lunggtung/image-gen-free.git
+
+# 3. Chạy màn hình ảo 16-bit (nhẹ RAM, không cần window manager)
+Xvfb :99 -screen 0 1280x800x16 -ac &
+
+# 4. Đăng nhập Google Flow 1 lần duy nhất qua SSH Tunnel (từ máy nhà: ssh -L 5900:127.0.0.1:5900 user@<IP-VPS>)
+DISPLAY=:99 IMAGE_GEN_FREE_LOW_RAM=1 image-gen-free login --profile default
+x11vnc -display :99 -localhost -nopw -rfbport 5900 -once
+```
+
+Sau khi đăng nhập 1 lần xong, cấu hình MCP cho Hermes Agent / OpenClaw trên VPS:
+```json
+{
+  "mcpServers": {
+    "image-gen-free": {
+      "command": "image-gen-free-mcp",
+      "env": {
+        "DISPLAY": ":99",
+        "IMAGE_GEN_FREE_LOW_RAM": "1",
+        "IMAGE_GEN_FREE_AUTO_CLOSE": "1",
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
+```
+Hoặc đóng Chrome thủ công bất cứ lúc nào để giải phóng RAM: `image-gen-free close`.
 
 ---
 
