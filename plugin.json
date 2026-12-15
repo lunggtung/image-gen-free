@@ -3,7 +3,7 @@
   "displayName": "Image Gen Free (Google Flow)",
   "description": "Free image generation (0 credits, PNG alpha cutout, 9 presets) and credit-safe video generation (live credit quotes, Frames/Ingredients, 39 cinematic techniques) powered by Google Flow over local Chrome CDP.",
   "logo": "assets/logo.svg",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "homepage": "https://github.com/lunggtung/image-gen-free",
   "repository": "https://github.com/lunggtung/image-gen-free",
   "suggestedPrompts": [

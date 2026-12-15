@@ -278,7 +278,14 @@ def _sanitize_profile_name(name: str) -> str:
 
 def _load_plugin_config() -> dict[str, Any]:
     if not DEFAULT_CONFIG_FILE.is_file():
-        return {"activeProfile": "default", "profilePorts": {}, "profileProjects": {}, "hideChrome": False}
+        return {
+            "activeProfile": "default",
+            "profilePorts": {},
+            "profileProjects": {},
+            "hideChrome": False,
+            "autoClose": False,
+            "lowRam": False,
+        }
     try:
         raw = json.loads(DEFAULT_CONFIG_FILE.read_text(encoding="utf-8"))
         if isinstance(raw, dict):
@@ -286,10 +293,19 @@ def _load_plugin_config() -> dict[str, Any]:
             raw.setdefault("profilePorts", {})
             raw.setdefault("profileProjects", {})
             raw.setdefault("hideChrome", False)
+            raw.setdefault("autoClose", False)
+            raw.setdefault("lowRam", False)
             return raw
     except (json.JSONDecodeError, OSError):
         pass
-    return {"activeProfile": "default", "profilePorts": {}, "profileProjects": {}, "hideChrome": False}
+    return {
+        "activeProfile": "default",
+        "profilePorts": {},
+        "profileProjects": {},
+        "hideChrome": False,
+        "autoClose": False,
+        "lowRam": False,
+    }
 
 
 def get_hide_chrome() -> bool:
@@ -305,6 +321,36 @@ def set_hide_chrome(hidden: bool) -> bool:
     cfg["hideChrome"] = bool(hidden)
     _save_plugin_config(cfg)
     return bool(hidden)
+
+
+def get_auto_close() -> bool:
+    """Kiểm tra chế độ tự đóng Chrome sau mỗi lần tạo ảnh/video."""
+    if os.environ.get("IMAGE_GEN_FREE_AUTO_CLOSE", "").strip() != "":
+        return _env_truthy("IMAGE_GEN_FREE_AUTO_CLOSE")
+    return bool(_load_plugin_config().get("autoClose", False))
+
+
+def set_auto_close(enabled: bool) -> bool:
+    """Bật hoặc tắt chế độ tự đóng Chrome sau khi tạo xong."""
+    cfg = _load_plugin_config()
+    cfg["autoClose"] = bool(enabled)
+    _save_plugin_config(cfg)
+    return bool(enabled)
+
+
+def get_low_ram() -> bool:
+    """Kiểm tra chế độ tiết kiệm RAM cho Chrome (VPS 1–2 GiB)."""
+    if os.environ.get("IMAGE_GEN_FREE_LOW_RAM", "").strip() != "":
+        return _env_truthy("IMAGE_GEN_FREE_LOW_RAM")
+    return bool(_load_plugin_config().get("lowRam", False))
+
+
+def set_low_ram(enabled: bool) -> bool:
+    """Bật hoặc tắt chế độ tiết kiệm RAM cho Chrome."""
+    cfg = _load_plugin_config()
+    cfg["lowRam"] = bool(enabled)
+    _save_plugin_config(cfg)
+    return bool(enabled)
 
 
 def _save_plugin_config(cfg: dict[str, Any]) -> None:
@@ -545,7 +591,7 @@ def _build_chrome_launch_args(
     elif _env_truthy("IMAGE_GEN_FREE_NO_SANDBOX"):
         args.append("--no-sandbox")
 
-    if _env_truthy("IMAGE_GEN_FREE_LOW_RAM"):
+    if get_low_ram():
         args.extend(
             [
                 "--disable-gpu",
@@ -1639,7 +1685,12 @@ def _run_flow_generation(params: dict[str, Any]) -> list[str]:
                 shutil.move(str(arrived), str(dest))
                 saved_files.append(str(dest))
 
-        if bool(params.get("auto_close")) or _env_truthy("IMAGE_GEN_FREE_AUTO_CLOSE"):
+        should_close = (
+            bool(params["auto_close"])
+            if params.get("auto_close") is not None
+            else get_auto_close()
+        )
+        if should_close:
             try:
                 browser_cdp = browser.new_browser_cdp_session()
                 browser_cdp.send("Browser.close")

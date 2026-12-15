@@ -143,7 +143,8 @@ image-gen-free techniques
 | Category | Tool | Purpose |
 | :--- | :--- | :--- |
 | **MCP App UI** | `open_image_gen_panel` | Opens the interactive panel for profiles, live credits, and quick image/video generation |
-| **Session & Profiles** | `flow_image_profile_list` | Lists Chrome profiles with signed-in emails, CDP ports, and saved Project URLs |
+| **Session & Profiles** | `flow_configure` | Full agent self-configuration: switch profile, save Project URL, toggle hidden Chrome, Low-RAM, Auto-Close, and close Chrome |
+| | `flow_image_profile_list` | Lists Chrome profiles with signed-in emails, CDP ports, and saved Project URLs |
 | | `flow_image_session_status` | Checks CDP, sign-in state, open Project, and cooldown |
 | | `flow_image_login` | Selects an existing profile or creates a new one and opens Chrome for one-time sign-in |
 | | `flow_account_credits` | Reads live `creditsRemaining` and plan directly from Flow's UI |

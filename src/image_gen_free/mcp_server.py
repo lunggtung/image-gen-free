@@ -13,9 +13,12 @@ from .flow_bridge import (
     DEFAULT_JOB_MANAGER,
     _set_chrome_window_visibility,
     check_cdp_status,
+    close_flow_chrome,
     download_project_asset,
+    get_auto_close,
     get_cooldown_status,
     get_hide_chrome,
+    get_low_ram,
     inspect_flow_auth_status,
     launch_flow_chrome,
     list_characters,
@@ -26,7 +29,9 @@ from .flow_bridge import (
     read_account_credits,
     resolve_profile,
     set_active_profile,
+    set_auto_close,
     set_hide_chrome,
+    set_low_ram,
     set_profile_project_url,
     upsert_character,
 )
@@ -56,6 +61,8 @@ def _build_panel_state() -> dict[str, Any]:
         "ok": True,
         "activeProfile": active_name,
         "hideChrome": get_hide_chrome(),
+        "autoClose": get_auto_close(),
+        "lowRam": get_low_ram(),
         "profiles": list_profiles(),
         "session": session,
     }
@@ -138,6 +145,44 @@ def app_set_hide_chrome(hidden: bool) -> dict[str, Any]:
 
 
 @mcp.tool()
+def flow_configure(
+    active_profile: str = "",
+    project_url: str | None = None,
+    hide_chrome: bool | None = None,
+    auto_close: bool | None = None,
+    low_ram: bool | None = None,
+    close_chrome: bool = False,
+    profile: str = "",
+) -> dict[str, Any]:
+    """Cấu hình toàn bộ plugin bằng AI Agent: chuyển profile, lưu Project URL, bật/tắt ẩn cửa sổ Chrome, Low-RAM, Auto-Close và đóng Chrome."""
+    target_profile = active_profile.strip() or profile.strip()
+    if active_profile.strip():
+        set_active_profile(active_profile.strip())
+
+    eff_profile, _, eff_port = resolve_profile(target_profile)
+
+    if project_url is not None:
+        set_profile_project_url(eff_profile, project_url)
+    if hide_chrome is not None:
+        set_hide_chrome(hide_chrome)
+        if check_cdp_status(cdp_port=eff_port, profile=eff_profile).get("cdpUp"):
+            _set_chrome_window_visibility(eff_port, hidden=hide_chrome)
+    if auto_close is not None:
+        set_auto_close(auto_close)
+    if low_ram is not None:
+        set_low_ram(low_ram)
+
+    close_result: dict[str, Any] | None = None
+    if close_chrome:
+        close_result = close_flow_chrome(cdp_port=eff_port, profile=eff_profile)
+
+    state = _build_panel_state()
+    if close_result is not None:
+        state["closeResult"] = close_result
+    return state
+
+
+@mcp.tool()
 def flow_image_profile_list() -> dict[str, Any]:
     """Liệt kê toàn bộ Chrome profile khả dụng kèm email Google đã đăng nhập, cổng CDP và trạng thái active."""
     return {"ok": True, "profiles": list_profiles()}
@@ -203,6 +248,7 @@ def flow_image_generate(
     download_quality: str = "original",
     no_text: bool = True,
     wait: bool = True,
+    auto_close: bool | None = None,
     profile: str = "",
     cdp_port: int = 0,
 ) -> dict[str, Any]:
@@ -221,6 +267,7 @@ def flow_image_generate(
         "model": model,
         "download_quality": download_quality,
         "no_text": no_text,
+        "auto_close": auto_close,
         "profile": profile,
         "cdp_port": cdp_port,
     }
@@ -248,6 +295,7 @@ def flow_video_generate(
     download_quality: str = "original",
     no_text: bool = True,
     wait: bool = False,
+    auto_close: bool | None = None,
     profile: str = "",
     cdp_port: int = 0,
 ) -> dict[str, Any]:
@@ -271,6 +319,7 @@ def flow_video_generate(
         "file_stem": file_stem,
         "download_quality": download_quality,
         "no_text": no_text,
+        "auto_close": auto_close,
         "profile": profile,
         "cdp_port": cdp_port,
     }

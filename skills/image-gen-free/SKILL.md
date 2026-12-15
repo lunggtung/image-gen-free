@@ -20,10 +20,16 @@ Generate and iterate high-resolution images for **0 credits** on Google Flow (`h
 
 ## Standard 5-Step Workflow
 
-### Step 1: Pre-Flight Session & Multi-Profile Check
-1. Call `flow_image_profile_list()` when switching accounts or creating a new profile.
-2. Call `flow_image_session_status(profile=...)` (omit `profile` for active profile).
-3. Handle state:
+### Step 1: Pre-Flight Session, Profile & Self-Configuration
+1. **Self-configure anything the user asks via `flow_configure(...)`** without making the user click the UI:
+   - Switch active profile: `flow_configure(active_profile="work")`
+   - Save/update a profile's Project URL: `flow_configure(profile="work", project_url="https://flow.google.com/project/...")`
+   - Enable/disable hidden off-screen Chrome: `flow_configure(hide_chrome=True)`
+   - Enable/disable VPS Low-RAM or Auto-Close: `flow_configure(low_ram=True, auto_close=True)`
+   - Close Chrome immediately to free RAM: `flow_configure(close_chrome=True)`
+2. Call `flow_image_profile_list()` when checking available accounts/emails.
+3. Call `flow_image_session_status(profile=...)` (omit `profile` for active profile).
+4. Handle state:
    - `cooldown.active == true` -> report `remainingSeconds` and stop.
    - `needsAction == "WRONG_ACCOUNT_OR_PROJECT_404"` -> show the active profile/email, list profiles via `flow_image_profile_list()`, and ask whether to switch or create a new profile with `flow_image_login(profile="<name>")`.
    - `ready == false` (`LAUNCH_CHROME`, `SIGN_IN`, `OPEN_PROJECT`) -> call `flow_image_login(profile=..., wait_for_login=False)` and wait for user confirmation.

@@ -39,9 +39,10 @@ Google Flow updates model versions and options by account tier (Free vs Pro/Ultr
 
 ## Standard 5-Step Video Workflow
 
-### Step 1: Session & Live Credit Check
-1. Call `flow_image_session_status()` (ensure `ready == true`).
-2. Call `flow_account_credits()` to read the real `creditsRemaining` and `plan`.
+### Step 1: Session, Configuration & Live Credit Check
+1. Use `flow_configure(...)` whenever you need to switch profiles, save a profile's Project URL, toggle hidden Chrome (`hide_chrome=True`), enable VPS Low-RAM / Auto-Close (`low_ram=True, auto_close=True`), or close Chrome after a run (`close_chrome=True`).
+2. Call `flow_image_session_status()` (ensure `ready == true`).
+3. Call `flow_account_credits()` to read the real `creditsRemaining` and `plan`.
 
 ### Step 2: Prepare Free Keyframes (Recommended)
 - If starting from scratch, generate the start/end still(s) with `flow_image_generate` (0 credits) and inspect them via `read_file` until approved.

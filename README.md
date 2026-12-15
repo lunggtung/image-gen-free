@@ -143,7 +143,8 @@ image-gen-free techniques
 | Nhóm | Tool | Chức năng |
 | :--- | :--- | :--- |
 | **MCP App UI** | `open_image_gen_panel` | Mở giao diện tương tác quản lý Profile, Credits và Tạo ảnh/video |
-| **Quản lý phiên** | `flow_image_profile_list` | Liệt kê mọi Chrome profile kèm email Google, cổng CDP, Project URL |
+| **Quản lý phiên** | `flow_configure` | AI Agent tự cấu hình trọn gói: đổi profile, lưu Project URL, bật/tắt ẩn Chrome, Low-RAM, Auto-Close và đóng Chrome |
+| | `flow_image_profile_list` | Liệt kê mọi Chrome profile kèm email Google, cổng CDP, Project URL |
 | | `flow_image_session_status` | Kiểm tra trạng thái CDP, đăng nhập, Project và cooldown |
 | | `flow_image_login` | Chọn profile có sẵn hoặc tạo profile mới rồi mở Chrome đăng nhập 1 chạm |
 | | `flow_account_credits` | Đọc số dư credits thực tế và gói tài khoản trực tiếp từ UI Flow |
