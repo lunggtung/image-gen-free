@@ -15,10 +15,12 @@ from .flow_bridge import (
     check_cdp_status,
     close_flow_chrome,
     download_project_asset,
+    export_flow_session,
     get_auto_close,
     get_cooldown_status,
     get_hide_chrome,
     get_low_ram,
+    import_flow_session,
     inspect_flow_auth_status,
     launch_flow_chrome,
     list_characters,
@@ -207,6 +209,26 @@ def flow_image_session_status(
 def flow_account_credits(profile: str = "", cdp_port: int = 0) -> dict[str, Any]:
     """Đọc số dư credits thực tế và gói tài khoản trực tiếp từ UI Google Flow (0 credits, không hardcode)."""
     return read_account_credits(profile=profile, cdp_port=cdp_port)
+
+
+@mcp.tool()
+def flow_export_session(
+    output_path: str = "",
+    profile: str = "",
+    cdp_port: int = 0,
+) -> dict[str, Any]:
+    """Xuất cookie phiên Google Flow (storage_state JSON) ra file để chuyển sang VPS/máy khác (không in raw cookie ra chat)."""
+    return export_flow_session(output_path=output_path, profile=profile, cdp_port=cdp_port)
+
+
+@mcp.tool()
+def flow_import_session(
+    session_path: str,
+    profile: str = "",
+    cdp_port: int = 0,
+) -> dict[str, Any]:
+    """Nạp file session.json vào profile Chrome trên VPS/máy mới hoàn toàn tự động qua MCP/CLI mà không cần mở VNC."""
+    return import_flow_session(session_path=session_path, profile=profile, cdp_port=cdp_port)
 
 
 @mcp.tool()

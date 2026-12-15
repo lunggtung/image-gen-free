@@ -872,6 +872,124 @@ def login_flow(
     }
 
 
+def export_flow_session(
+    output_path: str = "",
+    *,
+    profile: str = "",
+    cdp_port: int = 0,
+) -> dict[str, Any]:
+    """Xuất cookie phiên Google Flow (storage_state chuẩn Playwright) ra file JSON để nạp sang VPS/máy khác."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        raise RuntimeError("Chưa cài playwright Python. Chạy: pip install playwright") from exc
+
+    launch_info = launch_flow_chrome(cdp_port=cdp_port, profile=profile)
+    active_port = int(launch_info.get("cdpPort") or CDP_PORT)
+    pname = str(launch_info.get("profile") or "default")
+
+    dest = (
+        Path(output_path).resolve()
+        if output_path.strip()
+        else (PLUGIN_HOME / f"session_{pname}.json").resolve()
+    )
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{active_port}")
+        context = browser.contexts[0]
+        raw_state = context.storage_state()
+
+    google_cookies = [
+        c
+        for c in (raw_state.get("cookies") or [])
+        if "google.com" in str(c.get("domain") or "").lower()
+    ]
+    if not google_cookies:
+        raise RuntimeError(
+            f"Profile '{pname}' chưa có cookie Google nào để xuất. Hãy đăng nhập Google Flow trước."
+        )
+
+    payload = {
+        "schema": "image-gen-free.session/v1",
+        "exportedAt": int(time.time() * 1000),
+        "profile": pname,
+        "projectUrl": get_profile_project_url(pname),
+        "cookies": google_cookies,
+    }
+    dest.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    if os.name != "nt":
+        try:
+            os.chmod(dest, 0o600)
+        except OSError:
+            pass
+
+    return {
+        "ok": True,
+        "profile": pname,
+        "sessionPath": str(dest),
+        "cookieCount": len(google_cookies),
+        "hasProjectUrl": bool(payload["projectUrl"]),
+        "note": "Bảo mật file session.json cẩn thận và xóa file tạm sau khi nạp xong trên VPS.",
+    }
+
+
+def import_flow_session(
+    session_path: str,
+    *,
+    profile: str = "",
+    cdp_port: int = 0,
+) -> dict[str, Any]:
+    """Nạp file session.json (cookie Playwright) vào profile Chrome trên VPS/máy mới bằng dòng lệnh không cần VNC."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        raise RuntimeError("Chưa cài playwright Python. Chạy: pip install playwright") from exc
+
+    src = Path(session_path).resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"Không tìm thấy file session: {src}")
+
+    data = json.loads(src.read_text(encoding="utf-8"))
+    raw_cookies = data.get("cookies") if isinstance(data, dict) else None
+    if not isinstance(raw_cookies, list) or not raw_cookies:
+        raise ValueError("File session không hợp lệ hoặc không chứa danh sách cookies.")
+
+    pname, _, _ = resolve_profile(profile, activate=bool(profile.strip()))
+    saved_url = str(data.get("projectUrl") or "").strip()
+    if saved_url and not get_profile_project_url(pname):
+        set_profile_project_url(pname, saved_url)
+
+    launch_info = launch_flow_chrome(cdp_port=cdp_port, profile=pname)
+    active_port = int(launch_info.get("cdpPort") or CDP_PORT)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{active_port}")
+        context = browser.contexts[0]
+        context.add_cookies(raw_cookies)
+        page = next((p for p in context.pages if "flow.google.com" in p.url), None)
+        if page is None:
+            page = context.new_page()
+        page.goto(_target_flow_url(pname), wait_until="domcontentloaded")
+        page.wait_for_timeout(3500)
+
+    status = inspect_flow_auth_status(cdp_port=active_port, profile=pname)
+    return {
+        **status,
+        "ok": True,
+        "importedCookies": len(raw_cookies),
+        "message": (
+            "Nạp phiên thành công và đã sẵn sàng tạo ảnh/video."
+            if status.get("ready")
+            else (
+                "Đã nạp cookie nhưng Google yêu cầu xác minh lại trên IP mới, hoặc chưa mở Project."
+                if not status.get("loggedIn")
+                else "Đã nạp cookie và đăng nhập thành công; hãy mở hoặc lưu Project URL."
+            )
+        ),
+    }
+
+
 def flow_selector_pattern(kind: str, value: str = "") -> re.Pattern[str]:
     """Tạo regex khớp nhãn ARIA/text song ngữ Anh - Việt cho giao diện Google Flow."""
     if kind == "mode_image":

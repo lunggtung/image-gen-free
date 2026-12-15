@@ -147,6 +147,7 @@ image-gen-free techniques
 | | `flow_image_profile_list` | Liệt kê mọi Chrome profile kèm email Google, cổng CDP, Project URL |
 | | `flow_image_session_status` | Kiểm tra trạng thái CDP, đăng nhập, Project và cooldown |
 | | `flow_image_login` | Chọn profile có sẵn hoặc tạo profile mới rồi mở Chrome đăng nhập 1 chạm |
+| | `flow_export_session` / `flow_import_session` | Xuất/nạp file `session.json` (cookie Playwright) giúp AI Agent trên VPS tự nạp phiên mà không cần VNC |
 | | `flow_account_credits` | Đọc số dư credits thực tế và gói tài khoản trực tiếp từ UI Flow |
 | **Tạo Ảnh (0 cr)** | `flow_image_generate` | Tạo ảnh 0 credits (`aspect_ratio`, `background_mode="transparent"`, `model="latest"`, `technique`, `reference_images`, `download_quality="2k"`) |
 | **Tạo Video** | `flow_video_generate` | Tạo video (`Frames`: `first_frame`/`last_frame`, `Ingredients`: `reference_images`, `model`, `resolution`, `dry_run_quote`, `max_credits`) |
@@ -201,9 +202,12 @@ pip install git+https://github.com/lunggtung/image-gen-free.git
 # 3. Chạy màn hình ảo 16-bit (nhẹ RAM, không cần window manager)
 Xvfb :99 -screen 0 1280x800x16 -ac &
 
-# 4. Đăng nhập Google Flow 1 lần duy nhất qua SSH Tunnel (từ máy nhà: ssh -L 5900:127.0.0.1:5900 user@<IP-VPS>)
-DISPLAY=:99 IMAGE_GEN_FREE_LOW_RAM=1 image-gen-free login --profile default
-x11vnc -display :99 -localhost -nopw -rfbport 5900 -once
+# 4. Nạp phiên không cần VNC (xuất từ máy nhà bằng `image-gen-free export-session --out session.json`, scp lên VPS rồi chạy):
+DISPLAY=:99 IMAGE_GEN_FREE_LOW_RAM=1 image-gen-free import-session ~/session.json --profile default && rm -f ~/session.json
+
+# (Hoặc đăng nhập trực tiếp 1 lần qua SSH Tunnel + VNC nếu Google yêu cầu xác minh trên IP mới:)
+# DISPLAY=:99 IMAGE_GEN_FREE_LOW_RAM=1 image-gen-free login --profile default
+# x11vnc -display :99 -localhost -nopw -rfbport 5900 -once
 ```
 
 Sau khi đăng nhập 1 lần xong, cấu hình MCP cho Hermes Agent / OpenClaw trên VPS:

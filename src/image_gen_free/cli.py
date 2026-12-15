@@ -10,6 +10,8 @@ from typing import Any
 from .flow_bridge import (
     DEFAULT_JOB_MANAGER,
     close_flow_chrome,
+    export_flow_session,
+    import_flow_session,
     inspect_flow_auth_status,
     list_profiles,
     list_project_assets,
@@ -65,6 +67,14 @@ def main(argv: list[str] | None = None) -> int:
 
     p_close = sub.add_parser("close", help="Đóng sạch Chrome CDP để lưu cookie và giải phóng RAM (hữu ích trên VPS).")
     p_close.add_argument("--profile", default="", help="Tên profile muốn đóng Chrome.")
+
+    p_exp = sub.add_parser("export-session", help="Xuất cookie phiên Google Flow ra file session.json để mang lên VPS.")
+    p_exp.add_argument("--out", default="", help="Đường dẫn file JSON đầu ra.")
+    p_exp.add_argument("--profile", default="", help="Tên profile muốn xuất phiên.")
+
+    p_imp = sub.add_parser("import-session", help="Nạp file session.json vào profile Chrome trên VPS không cần VNC.")
+    p_imp.add_argument("session_file", help="Đường dẫn file session.json đã xuất.")
+    p_imp.add_argument("--profile", default="", help="Tên profile đích trên VPS.")
 
     p_gen = sub.add_parser("gen", help="Tạo ảnh miễn phí (0 credits) bằng Google Flow.")
     p_gen.add_argument("prompt", help="Mô tả ảnh cần tạo.")
@@ -130,6 +140,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "close":
         _print_json(close_flow_chrome(profile=args.profile))
+        return 0
+    if args.command == "export-session":
+        _print_json(export_flow_session(output_path=args.out, profile=args.profile))
+        return 0
+    if args.command == "import-session":
+        _print_json(import_flow_session(session_path=args.session_file, profile=args.profile))
         return 0
     if args.command == "gen":
         final_prompt = apply_technique_to_prompt(args.prompt, args.technique)

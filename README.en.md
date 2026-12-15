@@ -147,6 +147,7 @@ image-gen-free techniques
 | | `flow_image_profile_list` | Lists Chrome profiles with signed-in emails, CDP ports, and saved Project URLs |
 | | `flow_image_session_status` | Checks CDP, sign-in state, open Project, and cooldown |
 | | `flow_image_login` | Selects an existing profile or creates a new one and opens Chrome for one-time sign-in |
+| | `flow_export_session` / `flow_import_session` | Exports/imports Playwright cookie `session.json` so a VPS agent can load a session without VNC |
 | | `flow_account_credits` | Reads live `creditsRemaining` and plan directly from Flow's UI |
 | **Free Images (0 cr)** | `flow_image_generate` | Generates 0-credit images (`aspect_ratio`, `background_mode="transparent"`, `model="latest"`, `technique`, `reference_images`, `download_quality="2k"`) |
 | **Credit-Safe Video** | `flow_video_generate` | Generates videos (`Frames`: `first_frame`/`last_frame`, `Ingredients`: `reference_images`, `model`, `resolution`, `dry_run_quote`, `max_credits`) |
@@ -201,9 +202,12 @@ pip install git+https://github.com/lunggtung/image-gen-free.git
 # 3. Start a lightweight 16-bit virtual display (no window manager needed)
 Xvfb :99 -screen 0 1280x800x16 -ac &
 
-# 4. Sign in once over an SSH tunnel (from your laptop: ssh -L 5900:127.0.0.1:5900 user@<VPS-IP>)
-DISPLAY=:99 IMAGE_GEN_FREE_LOW_RAM=1 image-gen-free login --profile default
-x11vnc -display :99 -localhost -nopw -rfbport 5900 -once
+# 4. Load a session with zero VNC (export on your local PC via `image-gen-free export-session --out session.json`, scp to VPS, then run):
+DISPLAY=:99 IMAGE_GEN_FREE_LOW_RAM=1 image-gen-free import-session ~/session.json --profile default && rm -f ~/session.json
+
+# (Or sign in directly once over an SSH tunnel + VNC if Google asks to verify the new IP:)
+# DISPLAY=:99 IMAGE_GEN_FREE_LOW_RAM=1 image-gen-free login --profile default
+# x11vnc -display :99 -localhost -nopw -rfbport 5900 -once
 ```
 
 Then configure your VPS agent (Hermes Agent / OpenClaw) MCP entry with on-demand auto-close:

@@ -27,6 +27,7 @@ Generate and iterate high-resolution images for **0 credits** on Google Flow (`h
    - Enable/disable hidden off-screen Chrome: `flow_configure(hide_chrome=True)`
    - Enable/disable VPS Low-RAM or Auto-Close: `flow_configure(low_ram=True, auto_close=True)`
    - Close Chrome immediately to free RAM: `flow_configure(close_chrome=True)`
+   - Transfer a signed-in session to a VPS without VNC: call `flow_export_session(output_path=...)` on a signed-in machine and `flow_import_session(session_path=...)` on the VPS. **Never read or paste raw cookie JSON into chat**; delete temporary session files after importing.
 2. Call `flow_image_profile_list()` when checking available accounts/emails.
 3. Call `flow_image_session_status(profile=...)` (omit `profile` for active profile).
 4. Handle state:
